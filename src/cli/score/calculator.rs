@@ -5,6 +5,7 @@ use chrono::Utc;
 const WEIGHT_SECURITY: f64 = 0.50;
 const WEIGHT_MAINTENANCE: f64 = 0.30;
 const WEIGHT_POPULARITY: f64 = 0.20;
+const ESTABLISHED_POPULARITY: u32 = 90;
 
 pub fn score_security(metrics: &SecurityMetrics) -> u32 {
     let mut score = 100_u32;
@@ -55,11 +56,17 @@ pub fn score_popularity(metrics: &PopularityMetrics) -> u32 {
     calculated.clamp(0.0, 100.0) as u32
 }
 
+fn is_established(sec: Option<&SecurityMetrics>, pop: &PopularityMetrics) -> bool {
+    sec.is_some_and(|s| s.known_advisories == 0) && score_popularity(pop) >= ESTABLISHED_POPULARITY
+}
+
 fn score_cap(
     package: &Package,
     maint: &MaintenanceMetrics,
     sec: Option<&SecurityMetrics>,
+    pop: &PopularityMetrics,
 ) -> Option<(u32, &'static str)> {
+    let established = is_established(sec, pop);
     let mut caps: Vec<(u32, &'static str)> = Vec::new();
 
     if package.yanked {
@@ -69,10 +76,18 @@ fn score_cap(
         caps.push((30, "critical advisory"));
     }
     if maint.repository_archived == Some(true) {
-        caps.push((40, "archived repository"));
+        caps.push(if established {
+            (60, "archived repository, widely used")
+        } else {
+            (40, "archived repository")
+        });
     }
     if maint.status == Status::Inactive {
-        caps.push((60, "inactive repository"));
+        caps.push(if established {
+            (80, "inactive repository, widely used")
+        } else {
+            (60, "inactive repository")
+        });
     }
 
     caps.into_iter().min_by_key(|(limit, _)| *limit)
@@ -99,7 +114,7 @@ pub fn calculate_score(
 
     let uncapped = (weighted_sum / total_weight).round() as u32;
 
-    let cap = score_cap(package, maint, sec);
+    let cap = score_cap(package, maint, sec, pop);
     let overall = match cap {
         Some((limit, _)) => uncapped.min(limit),
         None => uncapped,
@@ -161,7 +176,6 @@ mod tests {
         }
     }
 
-    // Popularidad máxima: 1e9 descargas => log10 = 9 => se topa en 100
     fn dummy_popularity_metrics() -> PopularityMetrics {
         PopularityMetrics {
             downloads: 1_000_000_000,
@@ -192,8 +206,8 @@ mod tests {
         };
         let sec = dummy_security_metrics();
 
-        let cap = score_cap(&dummy_package(), &maint, Some(&sec));
-        assert_eq!(cap, Some((40, "archived repository")));
+        let cap = score_cap(&dummy_package(), &maint, Some(&sec), &dummy_popularity_metrics());
+        assert_eq!(cap, Some((60, "archived repository, widely used")));
     }
 
     #[test]
@@ -226,7 +240,7 @@ mod tests {
             ..dummy_maintenance_metrics()
         };
         let capped = calculate_score(&dummy_package(), Some(&sec), &maint_archived, &pop);
-        assert_eq!(capped.overall, 40);
+        assert_eq!(capped.overall, 60);
         assert!(capped.cap_reason.is_some());
 
         let normal = calculate_score(&dummy_package(), Some(&sec), &dummy_maintenance_metrics(), &pop);
@@ -236,7 +250,6 @@ mod tests {
 
     #[test]
     fn test_cap_reason_none_when_score_already_below_cap() {
-        // Inactivo (tope 60), pero con seguridad y popularidad bajas el score ya queda por debajo
         let maint = MaintenanceMetrics {
             status: Status::Inactive,
             updated_at: None,
