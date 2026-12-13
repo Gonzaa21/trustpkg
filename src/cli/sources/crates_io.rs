@@ -4,7 +4,8 @@ use async_trait::async_trait;
 use crate::cli::sources::source::Source;
 use crate::cli::models::package::Package;
 use crate::cli::cache::Cache;
-use std::time::Duration;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 #[derive(Deserialize)]
 pub struct CratesIoResponse {
@@ -36,6 +37,29 @@ pub struct CratesIo {
     client: reqwest::Client,
 }
 
+const MIN_INTERVAL: Duration = Duration::from_secs(1);
+static NEXT_SLOT: OnceLock<Mutex<Instant>> = OnceLock::new();
+
+pub fn reserve_slot(next: &mut Instant, now: Instant) -> Duration {
+    let slot = (*next).max(now);
+    *next = slot + MIN_INTERVAL;
+    slot - now
+}
+
+async fn wait_crates_io_slot() {
+    let wait = {
+        let mut next = NEXT_SLOT
+            .get_or_init(|| Mutex::new(Instant::now()))
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        reserve_slot(&mut next, Instant::now())
+    };
+
+    if !wait.is_zero() {
+        tokio::time::sleep(wait).await;
+    }
+}
+
 impl CratesIo {
     pub fn new() -> Self {
         let client = reqwest::Client::builder()
@@ -63,6 +87,7 @@ impl Source for CratesIo {
         let data = match cached {
             Some(data) => data,
             None => {
+                wait_crates_io_slot().await;
                 let url = format!("https://crates.io/api/v1/crates/{name}");
                 let response = self.client.get(&url).send().await?;
                 if response.status() == reqwest::StatusCode::NOT_FOUND {

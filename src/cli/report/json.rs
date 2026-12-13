@@ -1,5 +1,5 @@
-use crate::cli::models::analysis::AnalysisResult;
+use serde::Serialize;
 
-pub fn render(result: &AnalysisResult) -> Result<String, serde_json::Error> {
-    serde_json::to_string_pretty(result)
+pub fn render<T: Serialize>(value: &T) -> Result<String, serde_json::Error> {
+    serde_json::to_string_pretty(value)
 }

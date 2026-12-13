@@ -8,23 +8,21 @@ use crate::cli::cache::Cache;
 use chrono::Utc;
 
 pub async fn run_analysis(
-    name: String,
-    version: Option<String>,
-    refresh: bool,
+    cache: &Cache,
+    name: &str,
+    version: Option<&str>,
 ) -> Result<AnalysisResult, Box<dyn std::error::Error>> {
-    let cache = Cache::new(refresh);
-
     let source = CratesIo::new();
     let mut sources = String::from(source.name());
     
-    let package = source.fetch(&cache, &name, version.as_deref()).await?;
+    let package = source.fetch(cache, name, version).await?;
 
     let pop = calculate_popularity(&package);
-    let maint = calculate_maintenance(&cache, &package).await;
+    let maint = calculate_maintenance(cache, &package).await;
 
     let mut recommendations = Vec::new();
 
-    let sec = match calculate_security(&cache, &package).await {
+    let sec = match calculate_security(cache, &package).await {
         Ok(m) => {
             sources.push_str(", osv.dev");
             Some(m)

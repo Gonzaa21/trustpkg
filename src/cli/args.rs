@@ -1,5 +1,5 @@
 use clap::{Parser, Subcommand, ValueEnum};
-use std::fmt::{Display, Formatter, Result};
+use std::{fmt::{Display, Formatter, Result}, path::PathBuf};
 
 // CLI struct
 #[derive(Parser)]
@@ -22,6 +22,18 @@ pub enum Commands {
         #[arg(long)]
         refresh: bool
     },
+    Scan {
+        #[arg(default_value = "Cargo.lock")]
+        path: PathBuf,
+        #[arg(long)]
+        all: bool,
+        #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
+        format: OutputFormat,
+        #[arg(long)]
+        refresh: bool,
+        #[arg(long)]
+        show_all: bool,
+    }
 }
 
 #[derive(Clone, ValueEnum)]

@@ -1,24 +1,6 @@
 use crate::cli::models::analysis::AnalysisResult;
 use crate::cli::models::report::{Severity, EvidenceKind};
-use crate::cli::models::score::Verdict;
-
-const RESET: &str = "\x1b[0m";
-const BOLD: &str = "\x1b[1m";
-const RED: &str = "\x1b[31m";
-const GREEN: &str = "\x1b[32m";
-const YELLOW: &str = "\x1b[33m";
-const BLUE: &str = "\x1b[34m";
-const CYAN: &str = "\x1b[36m";
-
-fn get_score_color(score: u32) -> &'static str {
-    if score >= 80 {
-        GREEN
-    } else if score >= 50 {
-        YELLOW
-    } else {
-        RED
-    }
-}
+use crate::cli::report::*;
 
 fn render_bar(score: u32) -> String {
     let filled = (score as usize * 10) / 100;
@@ -91,11 +73,8 @@ pub fn render(result: &AnalysisResult) -> String {
     ));
     output.push('\n');
     
-    let (verdict_label, verdict_color) = match result.score.verdict {
-        Verdict::Trusted => ("TRUSTED", GREEN),
-        Verdict::Review => ("REVIEW", YELLOW),
-        Verdict::NotRecommended => ("NOT RECOMMENDED", RED),
-    };
+    let (verdict_label, verdict_color) = verdict_style(result.score.verdict);
+
     output.push_str(&format!("VERDICT      {}{}{}\n", verdict_color, verdict_label, RESET));
     output.push('\n');
     
