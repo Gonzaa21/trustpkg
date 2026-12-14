@@ -7,14 +7,18 @@ Trustpkg analyzes third-party dependencies by combining security, maintenance, r
 ## Features
 
 - Analyze Rust crates from crates.io
+- Scan a whole `Cargo.lock` and rank every dependency by trust score
 - Unified trust report, in terminal or JSON format
 - Security insights: known advisories from [OSV.dev](https://osv.dev) (includes RustSec)
 - Maintenance metrics: repository activity from GitHub
 - Popularity metrics: download counts
-- Explainable Trust Score with a final verdict
+- Explainable Trust Score with caps and a final verdict
+- Local cache of API responses
 
 ## Usage
+While developing, replace `trustpkg` with `cargo run --`.
 
+### Analyze a library
 ```bash
 trustpkg analyze <crate> [--version <version>] [--format <text|json>]
 ```
@@ -26,14 +30,7 @@ trustpkg analyze <crate> [--version <version>] [--format <text|json>]
 | `--format` | Output format: `text` or `json` | `text` |
 | `--refresh` | fetch fresh data without using cached data | cache data |
 
-While developing, replace `trustpkg` with `cargo run --`.
-
-### Example
-
-```bash
-trustpkg analyze ansi_term
-```
-
+Example output (illustrative):
 ```
 == 1. PACKAGE DETAILS ==
 Name:        ansi_term v0.12.1
@@ -60,6 +57,44 @@ VERDICT      REVIEW
 [WARN] 1 known advisories (0 critical, 0 high): RUSTSEC-2021-0139 (Count: 1)
 ```
 
+### Scan a project
+
+```bash
+trustpkg scan [path/to/Cargo.lock] [--all] [--show-all] [--format <text|json>] [--refresh]
+```
+
+| Option | Description | Default |
+|---|---|---|
+| `[path]` | Lockfile to scan | `Cargo.lock` |
+| `--all` | Scan the whole dependency tree, not only direct dependencies | direct only |
+| `--show-all` | List every package, including trusted ones without warnings | hidden |
+| `--format` | `text` or `json` (JSON always includes every package) | `text` |
+| `--refresh` | Fetch fresh data without using cached data | cache |
+
+By default, `scan` analyzes the direct dependencies of your workspace members and shows only the packages that need attention, with a summary line on top. Example output (illustrative):
+
+```
+== SCAN: Cargo.lock (10 analyzed, 0 failed, 0 skipped) ==
+8 TRUSTED, 1 REVIEW, 1 NOT RECOMMENDED
+
+SCORE  VERDICT          PACKAGE
+   20  NOT RECOMMENDED  serde 1.0.229 (capped: yanked version) [1 warning]
+   75  REVIEW           rustls 0.23.44
+   98  TRUSTED          tokio 1.53.1 [1 warning]
+
+5 TRUSTED packages without warnings hidden; use --show-all to list them.
+
+Inspect details with: trustpkg analyze <crate> --version <version>
+```
+
+Notes:
+- Cargo.lock does not distinguish normal from dev or build dependencies, so "direct" includes all of them.
+- Packages that do not come from crates.io (git, path, other registries) are skipped and listed.
+- If a package fails to analyze, the scan continues and reports it under `FAILED`.
+- The exit code is 1 only on errors (unreadable lockfile, or no package could be analyzed). It does not depend on the verdicts yet.
+- crates.io asks for at most one request per second, so a cold `--all` scan takes about one second per crate (≈200 crates = 4 mins).
+- Without a `GITHUB_TOKEN` GitHub allows only 60 requests per hour, if it cross the line, those packages get an `Unknown`.
+
 ## How the score works
 
 The Trust Score (0-100) combines three metrics:
@@ -72,12 +107,14 @@ The Trust Score (0-100) combines three metrics:
 
 Severe findings put a **cap** on the overall score (the lowest applicable cap wins):
 
-| Finding | Maximum score |
-|---|---|
-| Yanked version | 20 |
-| Critical advisory | 30 |
-| Archived repository | 40 |
-| Inactive repository | 60 |
+| Finding | Maximum score | If widely used* |
+|---|---|---|
+| Yanked version | 20 | 20 |
+| Critical advisory | 30 | 30 |
+| Archived repository | 40 | 60 |
+| Inactive repository | 60 | 80 |
+
+\* Widely used means no known advisories and a popularity score of 90 or more (roughly 16 million downloads). Small, stable crates are often finished rather than abandoned, so they get a softer cap; the finding is still reported.
 
 The **verdict** comes from the final score: 80 or more is `TRUSTED`, 50 to 79 is `REVIEW`, and below 50 is `NOT RECOMMENDED`.
 
@@ -87,6 +124,9 @@ If a data source fails (for example, OSV.dev is unreachable), the score is compu
 
 - Only crates from crates.io are supported for now.
 - Maintenance data comes from the GitHub API, which allows 60 unauthenticated requests per hour. Crates without a GitHub repository get an `Unknown` maintenance status.
+- Maintenance is only checked for GitHub repositories.
+- Informational advisories (such as `unmaintained` or `unsound`) are counted like any other advisory.
+- Trustpkg cannot tell a finished crate from an abandoned one; it only looks at repository activity.
 
 To raise the limit, set a [GitHub token](https://github.com/settings/tokens) (no scopes needed for public repositories):
 
@@ -106,6 +146,8 @@ Responses from crates.io, GitHub and OSV.dev are cached locally, which makes rep
 | OSV.dev | 1 hour |
 
 The cache lives in the system cache directory (`%LOCALAPPDATA%\trustpkg` on Windows, `~/.cache/trustpkg` on Linux). Use `--refresh` to ignore it and fetch fresh data.
+
+`scan` shares the cache across dependencies, so crates from the same repository reuse a single GitHub response.
 
 ## Installation
 

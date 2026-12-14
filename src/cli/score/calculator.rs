@@ -284,7 +284,7 @@ mod tests {
         assert!(
             issues.iter().any(|i| matches!(i.severity, Severity::Warning)
                 && i.message.contains("GITHUB_TOKEN")),
-            "issues devueltos: {issues:?}"
+            "issues: {issues:?}"
         );
     }
 }
