@@ -20,7 +20,9 @@ pub enum Commands {
         #[arg(long)]
         version: Option<String>,
         #[arg(long)]
-        refresh: bool
+        refresh: bool,
+        #[arg(long, value_parser = clap::value_parser!(u32).range(0..=100))]
+        fail_under: Option<u32>,
     },
     Scan {
         #[arg(default_value = "Cargo.lock")]
@@ -33,6 +35,8 @@ pub enum Commands {
         refresh: bool,
         #[arg(long)]
         show_all: bool,
+        #[arg(long, value_parser = clap::value_parser!(u32).range(0..=100))]
+        fail_under: Option<u32>,
     }
 }
 

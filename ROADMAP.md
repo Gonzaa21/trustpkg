@@ -16,10 +16,9 @@
 - [x] GitHub token support and explicit rate-limit handling
 - [x] Scan a whole `Cargo.lock` (`trustpkg scan`)
 - [x] Integration with the crates.io registry API
-- [ ] `--fail-under <score>` to fail CI runs below a trust threshold
+- [x] `--fail-under <score>` to fail CI runs below a trust threshold
 - [ ] Add more reliable information sources (OpenSSF Scorecard, crates.io owners)
 - [ ] Maintenance data for non-GitHub hosts (Codeberg, GitLab)
-- [ ] Integration with other registry APIs (npm, PyPI)
 
 ### Phase 3: Artificial Intelligence and Expansion
 - [ ] Distinguish finished crates from abandoned ones
@@ -28,7 +27,6 @@
 
 ### Phase 4: Database and Advanced Dashboards
 - [ ] Persistent storage and an API
-- [ ] Centralized dashboard (ASPM-lite) for Engineering Directors and CISOs.
 - [ ] Organization-specific approval policies (exceptions, whitelists, SOC2/ISO27001 compliance audits).
 - [ ] Executive supply chain audit reports.
 

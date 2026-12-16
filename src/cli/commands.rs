@@ -1,38 +1,53 @@
 use clap::Parser;
-use crate::cli::analysis::scan::run_scan;
-use crate::cli::report::scan;
-use crate::cli::args::{Cli, Commands};
-use crate::cli::analysis::engine::run_analysis;
-use crate::cli::models::analysis::AnalysisResult;
-use crate::cli::args::OutputFormat;
-use crate::cli::report::{terminal::render, json};
-use crate::cli::cache::Cache;
-use crate::cli::models::scan::ScanResult;
 use std::path::Path;
+use crate::cli::analysis::engine::run_analysis;
+use crate::cli::analysis::scan::run_scan;
+use crate::cli::analysis::threshold::{below_threshold, failure_message};
+use crate::cli::args::{Cli, Commands, OutputFormat};
+use crate::cli::cache::Cache;
+use crate::cli::models::analysis::AnalysisResult;
+use crate::cli::models::scan::ScanResult;
+use crate::cli::report::{json, scan, terminal::render};
+
+const EXIT_BELOW_THRESHOLD: i32 = 1;
+const EXIT_ERROR: i32 = 2;
 
 pub async fn run() {
+    match execute().await {
+        Ok(None) => {}
+        Ok(Some(message)) => {
+            eprintln!("{message}");
+            std::process::exit(EXIT_BELOW_THRESHOLD);
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            std::process::exit(EXIT_ERROR);
+        }
+    }
+}
+
+async fn execute() -> Result<Option<String>, Box<dyn std::error::Error>> {
     let cli = Cli::parse();
 
-    let result = match cli.commands {
-        Commands::Analyze { name, version, format, refresh } => {
+    match cli.commands {
+        Commands::Analyze { name, version, format, refresh, fail_under } => {
             let cache = Cache::new(refresh);
-            match run_analysis(&cache, &name, version.as_deref()).await {
-                Ok(analysis_result) => handle_output(&analysis_result, format),
-                Err(e) => Err(e),
-            }
-        },
-        Commands::Scan { path, all, format, refresh, show_all } => {
-            let cache = Cache::new(refresh);
-            match run_scan(&cache, &path, all).await {
-                Ok(scan_result) => handle_scan(&scan_result, &path, format, show_all),
-                Err(e) => Err(e),
-            }
+            let result = run_analysis(&cache, &name, version.as_deref()).await?;
+            handle_output(&result, format)?;
+            Ok(fail_under.and_then(|t| {
+                let failing = below_threshold(std::slice::from_ref(&result), t);
+                failure_message(&failing, t)
+            }))
         }
-    };
-
-    if let Err(e) = result {
-        eprintln!("Error: {e}");
-        std::process::exit(1);
+        Commands::Scan { path, all, format, refresh, show_all, fail_under } => {
+            let cache = Cache::new(refresh);
+            let result = run_scan(&cache, &path, all).await?;
+            handle_scan(&result, &path, format, show_all)?;
+            Ok(fail_under.and_then(|t| {
+                let failing = below_threshold(&result.analyzed, t);
+                failure_message(&failing, t)
+            }))
+        }
     }
 }
 

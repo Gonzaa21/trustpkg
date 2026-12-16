@@ -29,6 +29,7 @@ trustpkg analyze <crate> [--version <version>] [--format <text|json>]
 | `--version` | Specific version to analyze | latest |
 | `--format` | Output format: `text` or `json` | `text` |
 | `--refresh` | fetch fresh data without using cached data | cache data |
+| `--fail-under <score>` | Exit with code 1 if any package scores below this value (0-100) | disabled |
 
 Example output (illustrative):
 ```
@@ -70,6 +71,7 @@ trustpkg scan [path/to/Cargo.lock] [--all] [--show-all] [--format <text|json>] [
 | `--show-all` | List every package, including trusted ones without warnings | hidden |
 | `--format` | `text` or `json` (JSON always includes every package) | `text` |
 | `--refresh` | Fetch fresh data without using cached data | cache |
+| `--fail-under <score>` | Exit with code 1 if any package scores below this value (0-100) | disabled |
 
 By default, `scan` analyzes the direct dependencies of your workspace members and shows only the packages that need attention, with a summary line on top. Example output (illustrative):
 
@@ -91,9 +93,39 @@ Notes:
 - Cargo.lock does not distinguish normal from dev or build dependencies, so "direct" includes all of them.
 - Packages that do not come from crates.io (git, path, other registries) are skipped and listed.
 - If a package fails to analyze, the scan continues and reports it under `FAILED`.
-- The exit code is 1 only on errors (unreadable lockfile, or no package could be analyzed). It does not depend on the verdicts yet.
 - crates.io asks for at most one request per second, so a cold `--all` scan takes about one second per crate (≈200 crates = 4 mins).
 - Without a `GITHUB_TOKEN` GitHub allows only 60 requests per hour, if it cross the line, those packages get an `Unknown`.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success (and, with `--fail-under`, every analyzed package met the threshold) |
+| 1 | At least one package scored below `--fail-under` |
+| 2 | Error: invalid arguments, unreadable lockfile, or no package could be analyzed |
+
+The full report is always printed first; the list of packages below the threshold goes to stderr, so `--format json` output stays clean. Packages that failed to analyze or were skipped do not count against the threshold.
+
+Useful values: `--fail-under 50` fails only on `NOT RECOMMENDED` packages, and `--fail-under 80` requires every package to be `TRUSTED`. Run `trustpkg scan` locally first and pick a threshold your project can actually meet.
+
+### Use in CI (GitHub Actions)
+
+```yaml
+name: Dependency trust
+on: [pull_request]
+
+jobs:
+  trust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install --git https://github.com/Gonzaa21/trustpkg --locked
+      - name: Scan dependencies
+        run: trustpkg scan --fail-under 50
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```
 
 ## How the score works
 
