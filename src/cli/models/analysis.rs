@@ -1,5 +1,5 @@
 use crate::cli::models::package::Package;
-use crate::cli::models::metrics::{SecurityMetrics, MaintenanceMetrics, PopularityMetrics};
+use crate::cli::models::metrics::{SecurityMetrics, MaintenanceMetrics, PopularityMetrics, ScorecardMetrics};
 use crate::cli::models::score::TrustScore;
 use crate::cli::models::report::Recommendation;
 use chrono::{DateTime, Utc};
@@ -20,5 +20,6 @@ pub struct AnalysisResult {
     pub maintenance: MaintenanceMetrics,
     pub popularity: PopularityMetrics,
     pub score: TrustScore,
-    pub recommendations: Vec<Recommendation>
+    pub recommendations: Vec<Recommendation>,
+    pub scorecard: Option<ScorecardMetrics>
 }

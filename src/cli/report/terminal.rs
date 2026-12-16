@@ -78,6 +78,28 @@ pub fn render(result: &AnalysisResult) -> String {
     output.push_str(&format!("VERDICT      {}{}{}\n", verdict_color, verdict_label, RESET));
     output.push('\n');
     
+    if let Some(sc) = &result.scorecard {
+        output.push_str(&format!(
+            "SCORECARD    {:.1} / 10 (OpenSSF, {}; informational, not part of the score)\n",
+            sc.score, sc.date
+        ));
+        
+        let mut weak: Vec<(&str, u8)> = sc
+            .checks
+            .iter()
+            .filter_map(|c| c.score.map(|s| (c.name.as_str(), s)))
+            .filter(|(_, s)| *s < 5)
+            .collect();
+        
+        weak.sort_by_key(|(_, s)| *s);
+        
+        if !weak.is_empty() {
+            let list: Vec<String> = weak.iter().take(3).map(|(n, s)| format!("{n} {s}")).collect();
+            output.push_str(&format!("             weakest checks: {}\n", list.join(", ")));
+        }
+    }
+    output.push('\n');
+
     output.push_str(&format!("{}== 3. FINAL REPORT =={}\n", CYAN, RESET));
     for rec in &result.recommendations {
         let (severity_label, color) = match rec.severity {

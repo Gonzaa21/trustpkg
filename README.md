@@ -14,6 +14,7 @@ Trustpkg analyzes third-party dependencies by combining security, maintenance, r
 - Popularity metrics: download counts
 - Explainable Trust Score with caps and a final verdict
 - Local cache of API responses
+- OpenSSF Scorecard results, shown next to the Trust Score (informational, not part of it)
 
 ## Usage
 While developing, replace `trustpkg` with `cargo run --`.
@@ -152,6 +153,12 @@ The **verdict** comes from the final score: 80 or more is `TRUSTED`, 50 to 79 is
 
 If a data source fails (for example, OSV.dev is unreachable), the score is computed with the remaining metrics and marked as `(Partial)`.
 
+### OpenSSF Scorecard (informational)
+
+When data exists, the report also shows the project's [OpenSSF Scorecard](https://scorecard.dev) result (0-10) and its weakest checks. Scorecard measures development practices (code review, branch protection, signed releases, fuzzing, CI hygiene).
+
+The JSON output includes every check. Checks that Scorecard could not evaluate (`-1`) are reported as `null`, not as zero.
+
 ## Limitations
 
 - Only crates from crates.io are supported for now.
@@ -159,6 +166,8 @@ If a data source fails (for example, OSV.dev is unreachable), the score is compu
 - Maintenance is only checked for GitHub repositories.
 - Informational advisories (such as `unmaintained` or `unsound`) are counted like any other advisory.
 - Trustpkg cannot tell a finished crate from an abandoned one; it only looks at repository activity.
+- OpenSSF Scorecard data exists only for GitHub repositories included in its dataset; many small crates have none.
+- The Trust Score does not evaluate development practices such as code review or the number of maintainers.
 
 To raise the limit, set a [GitHub token](https://github.com/settings/tokens) (no scopes needed for public repositories):
 

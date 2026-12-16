@@ -55,3 +55,17 @@ impl From<&str> for VulnSeverity {
         }
     }
 }
+
+#[derive(Debug, Serialize, Clone)]
+pub struct ScorecardMetrics {
+    pub score: f64,
+    pub date: String,
+    pub checks: Vec<ScorecardCheck>,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct ScorecardCheck {
+    pub name: String,
+    pub score: Option<u8>,
+    pub reason: String,
+}

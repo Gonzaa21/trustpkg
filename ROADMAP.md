@@ -17,7 +17,7 @@
 - [x] Scan a whole `Cargo.lock` (`trustpkg scan`)
 - [x] Integration with the crates.io registry API
 - [x] `--fail-under <score>` to fail CI runs below a trust threshold
-- [ ] Add more reliable information sources (OpenSSF Scorecard, crates.io owners)
+- [x] Add more reliable information sources (OpenSSF Scorecard, crates.io owners)
 - [ ] Maintenance data for non-GitHub hosts (Codeberg, GitLab)
 
 ### Phase 3: Artificial Intelligence and Expansion
@@ -33,3 +33,4 @@
 ### Under consideration
 - [ ] Version comparison (`trustpkg compare`)
 - [ ] Reuse cache entries written during the same `--refresh` run
+- [ ] Decide whether Scorecard (or some of its checks) should weigh in the Trust Score, after observing real scans

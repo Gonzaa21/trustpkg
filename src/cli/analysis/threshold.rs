@@ -74,6 +74,7 @@ mod tests {
                 verdict: Verdict::from_score(overall),
             },
             recommendations: vec![],
+            scorecard: None,
         }
     }
 

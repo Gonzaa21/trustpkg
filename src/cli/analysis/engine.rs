@@ -1,9 +1,9 @@
 use crate::cli::models::analysis::AnalysisResult;
 use crate::cli::models::report::{EvidenceKind, Recommendation, Severity};
 use crate::cli::sources::{crates_io::CratesIo, source::Source};
-use crate::cli::score::{popularity::calculate_popularity, maintenance::calculate_maintenance, security::calculate_security, calculator::calculate_score};
+use crate::cli::score::{popularity::calculate_popularity, maintenance::calculate_maintenance, security::calculate_security, calculator::calculate_score, scorecard::calculate_scorecard};
 use crate::cli::models::analysis::Metadata;
-use crate::cli::analysis::issues::detect_issues;
+use crate::cli::analysis::issues::{detect_issues, detect_scorecard_issues};
 use crate::cli::cache::Cache;
 use chrono::Utc;
 
@@ -19,6 +19,10 @@ pub async fn run_analysis(
 
     let pop = calculate_popularity(&package);
     let maint = calculate_maintenance(cache, &package).await;
+    let scorecard = calculate_scorecard(cache, &package).await;
+    if scorecard.is_some() {
+        sources.push_str(", openssf-scorecard");
+    }
 
     let mut recommendations = Vec::new();
 
@@ -39,6 +43,10 @@ pub async fn run_analysis(
 
     recommendations.extend(detect_issues(&package, &maint, sec.as_ref()));
     
+    if let Some(sc) = &scorecard {
+        recommendations.extend(detect_scorecard_issues(sc));
+    }
+    
     let score = calculate_score(&package, sec.as_ref(), &maint, &pop);
 
     let metadata = Metadata {
@@ -46,6 +54,7 @@ pub async fn run_analysis(
         sources,
         trustpkg_version: env!("CARGO_PKG_VERSION").to_string(),
     };
+
 
     Ok(AnalysisResult {
         package,
@@ -55,5 +64,6 @@ pub async fn run_analysis(
         popularity: pop,
         score,
         recommendations,
+        scorecard,
     })
 }
